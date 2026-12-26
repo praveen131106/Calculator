@@ -14,7 +14,7 @@
       display: flex;
       justify-content: center;
       align-items: center;
-      height: 100vh;
+      min-height: 100vh;
       color: white;
     }
 
@@ -34,6 +34,7 @@
     }
 
     #display {
+      box-sizing: border-box;
       width: 100%;
       padding: 14px;
       font-size: 22px;
@@ -78,7 +79,7 @@
     .equal {
       background-color: #1e88e5;
       color: white;
-      grid-column: span 2;
+      grid-column: span 3;
     }
 
     .clear {
@@ -102,12 +103,12 @@
 
   <div class="calculator">
     <h2>🌀 Naruto Chakra Calculator</h2>
-    <input type="text" id="display" disabled placeholder="Focus your chakra..." />
+    <input type="text" id="display" readonly aria-label="Calculator display" placeholder="Focus your chakra..." />
     <div class="buttons">
       <button onclick="clearDisplay()" class="clear">C</button>
       <button onclick="appendValue('/')" class="operator">÷</button>
       <button onclick="appendValue('*')" class="operator">×</button>
-      <button onclick="backspace()" class="back">←</button>
+      <button onclick="backspace()" class="back" aria-label="Backspace">←</button>
 
       <button onclick="appendValue('7')" class="num">7</button>
       <button onclick="appendValue('8')" class="num">8</button>
@@ -122,7 +123,7 @@
       <button onclick="appendValue('1')" class="num">1</button>
       <button onclick="appendValue('2')" class="num">2</button>
       <button onclick="appendValue('3')" class="num">3</button>
-      <button onclick="appendValue('.')">.</button>
+      <button onclick="appendValue('.')" class="num">.</button>
 
       <button onclick="appendValue('0')" class="num">0</button>
       <button onclick="calculateResult()" class="equal">=</button>
@@ -145,9 +146,37 @@
       display.value = display.value.slice(0, -1);
     }
 
+    // Small recursive-descent parser: + - * / with precedence, decimals and unary
+    // minus. Replaces eval(), which would run any text as JavaScript.
+    function evaluate(text) {
+      const tokens = text.match(/\d+\.?\d*(?:e[+-]?\d+)?|\.\d+|[-+*/]/gi) || [];
+      if (!tokens.length || tokens.join("") !== text.replace(/\s+/g, "")) throw new Error("bad input");
+      let i = 0;
+      const factor = () => {
+        if (tokens[i] === "-") { i++; return -factor(); }
+        if (tokens[i] === "+") { i++; return factor(); }
+        const n = Number(tokens[i++]);
+        if (Number.isNaN(n)) throw new Error("number expected");
+        return n;
+      };
+      const term = () => {
+        let v = factor();
+        while (tokens[i] === "*" || tokens[i] === "/") v = tokens[i++] === "*" ? v * factor() : v / factor();
+        return v;
+      };
+      let v = term();
+      while (tokens[i] === "+" || tokens[i] === "-") v = tokens[i++] === "+" ? v + term() : v - term();
+      if (i !== tokens.length) throw new Error("unexpected token");
+      return v;
+    }
+
     function calculateResult() {
+      if (!display.value) return;
       try {
-        display.value = eval(display.value);
+        const result = evaluate(display.value);
+        if (!Number.isFinite(result)) throw new Error("not a finite number");
+        // 12 significant digits hides floating-point noise (0.1 + 0.2 = 0.3)
+        display.value = String(parseFloat(result.toPrecision(12)));
       } catch {
         alert("Invalid chakra control. Try again.");
         clearDisplay();
@@ -156,9 +185,12 @@
 
     document.addEventListener("keydown", (event) => {
       const key = event.key;
-      if (!isNaN(key) || ['+', '-', '*', '/', '.'].includes(key)) {
+      if (event.ctrlKey || event.metaKey || event.altKey) return; // keep Ctrl+C etc. working
+      if (/^[0-9+\-*/.]$/.test(key)) {
+        if (key === '/') event.preventDefault(); // Firefox opens quick find on "/"
         appendValue(key);
-      } else if (key === 'Enter') {
+      } else if (key === 'Enter' || key === '=') {
+        event.preventDefault(); // Enter would also re-press the last clicked button
         calculateResult();
       } else if (key === 'Backspace') {
         backspace();
