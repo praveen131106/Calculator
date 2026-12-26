@@ -20,6 +20,8 @@ Clean and intuitive layout with vibrant theming
 
 Error handling for invalid expressions
 
+Safe expression parser (no `eval`)
+
 🛠️ Tech Stack
 ---
 HTML5 – Semantic structure
@@ -32,6 +34,8 @@ Google Fonts – Naruto-style font (Permanent Marker)
 
 🎯 Usage
 ---
+Open `index.html` in a browser.
+
 Use your keyboard or mouse to interact
 
 Press C to clear
